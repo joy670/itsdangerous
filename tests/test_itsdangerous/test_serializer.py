@@ -15,6 +15,7 @@ from itsdangerous.exc import BadSignature
 from itsdangerous.serializer import Serializer
 from itsdangerous.signer import _lazy_sha1
 from itsdangerous.signer import Signer
+from itsdangerous.url_safe import URLSafeSerializer
 
 
 @overload
@@ -194,3 +195,14 @@ def test_digests():
         "[42].MKCz_0nXQqv7wKpfHZcRtJRmpT2T5uvs9YQsJEhJimqxc"
         "9bCLxG31QzS5uC8OVBI1i6jyOLAFNoKaF5ckO9L5Q"
     )
+
+
+@pytest.mark.parametrize("serializer_cls", (Serializer, URLSafeSerializer))
+def test_untimed_loads_rejects_unexpected_kwargs(serializer_cls):
+    # Untimed serializers must not silently ignore arguments such as
+    # max_age, which only the timed variants support. This is not part
+    # of TestSerializer because the timed test classes inherit from it.
+    serializer = serializer_cls("secret_key")
+    signed = serializer.dumps({"id": 42})
+    with pytest.raises(TypeError):
+        serializer.loads(signed, max_age=-1)  # type: ignore[call-arg]
